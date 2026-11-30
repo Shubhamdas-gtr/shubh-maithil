@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "shubh-maithil",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Self-reference service binding. The name must match "name" above.
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "shubh-maithil"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "shubh-maithil-tags",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "vars": {
+    // Public by design: the Supabase URL and publishable key are shipped to
+    // every browser. Secrets (CLOUDINARY_*) are Worker secrets, not vars.
+    "NEXT_PUBLIC_SUPABASE_URL": "https://pqbbbyuawzvnyioanhda.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_JjLXcthkFAaoKCqeh8keVg_nyqcgzlg"
+  }
+}

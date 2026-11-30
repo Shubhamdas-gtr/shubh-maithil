@@ -1,0 +1,516 @@
+SHUBH MAITHIL — PROGRESS LOG
+================================================================================
+Last updated : 2026-11-30
+Maintained by: the agent, at the end of every working turn.
+
+HOW TO USE THIS FILE
+  1. Read it before doing anything else.
+  2. Update it before you end a turn — even a turn that only investigated.
+  3. Record facts, not intentions. "tsc passes" beats "should compile".
+  4. Move finished items to [x], append to LOG, and rewrite NEXT ACTION.
+================================================================================
+
+
+WHERE WE ARE
+--------------------------------------------------------------------------------
+Phase        : 3 of 3 — Acceptance and deploy — 3.1 done, 3.2 pending.
+Next         : Review the new hero, then restyle the catalog, product page and
+               cart. Deploy after the UI pass. Hosting is decided: Cloudflare
+               Workers Free (owner, 2026-11-30).
+App code     : hero is live on /; Rozha One + Viga loaded; / and
+               /products/[slug] remain prerendered and cached.
+Blocking on  : Owner feedback on the hero, then the rest of the UI pass.
+
+PHASE MAP (renumbered 2026-11-29 after the password-reset removal)
+  Phase 0  Reproducibility        COMPLETE
+  Phase 1  Make revalidation real COMPLETE (2026-11-29)
+  Phase 2  Hardening              COMPLETE (2026-11-30)
+  Phase 3  Acceptance and deploy  IN PROGRESS (3.1 done; UI pass; 3.2 pending)
+
+
+CURRENT STATE OF THE APP
+--------------------------------------------------------------------------------
+Working today:
+  - Storefront reads products + store_settings from Supabase.
+  - /login (Supabase email/password), /manage (server-gated on an
+    authenticated user AND public.is_admin()).
+  - Cloudinary direct upload via /api/cloudinary-sign (Web Crypto SHA-1).
+    Verified end to end on 2026-11-29: sign -> upload -> secure_url -> render.
+  - /api/revalidate called after every write from ManageClient.
+  - Cart items are refreshed from /api/cart when the drawer opens, so the
+    price shown and quoted to WhatsApp is the current one (D11, resolved).
+  - npx.cmd tsc --noEmit passes (verified 2026-11-30).
+  - npm run build passes; / and /login are ○ (Static), /products/[slug] is
+    ● (SSG) via generateStaticParams, and a next start smoke test returns
+    x-nextjs-cache: HIT on / and /products/[slug]. See D1/D2, both resolved.
+
+Known defects (D10 unassigned):
+  D1  RESOLVED 2026-11-29 (Phase 1). The root layout used the cookie-backed
+      client, so cookies() forced every route dynamic and /api/revalidate
+      purged nothing. layout.tsx now reads through the cookie-free client;
+      / builds as static with revalidate = 60.
+  D2  RESOLVED 2026-11-29 (Phase 1). Every read in supabase/queries.ts is
+      wrapped in React cache(), so generateMetadata + the product page share
+      one slug query, and the layout + / share one settings query.
+  D3  RESOLVED 2026-11-30. /api/revalidate now rejects cross-origin POSTs
+      (Origin + Sec-Fetch-Site), answers 401 when nobody is signed in and 403
+      when the user is not in public.admins. ManageClient surfaces a failed
+      refresh instead of discarding the response.
+  D4  RESOLVED 2026-11-30. /login calls rpc("is_admin") after a successful
+      sign-in; a non-admin is signed out and told "This account is not an
+      approved admin." instead of bouncing silently back from /manage.
+  D5  RESOLVED 2026-11-30. An empty or malformed
+      store_settings.whatsapp_number no longer disables checkout:
+      formatIndianPhone returns null for unusable input, and
+      resolveWhatsAppNumber falls back to the shop's own number
+      (918210359490). A valid DB value always wins. If both are invalid the
+      drawer says checkout is temporarily unavailable instead of rendering a
+      silent disabled button.
+  D6  RESOLVED 2026-11-30. Price display goes through
+      Number(product.price).toLocaleString("en-IN") everywhere, so a
+      numeric-as-string would still format (and the /manage list, which
+      printed the raw value, now groups thousands).
+  D7  src/lib/catalog.ts is dead code. Keep it — AGENTS.md designates it
+      legacy seed/reference data.
+  D8  CLOSED 2026-11-29 — DECLINED. Self-service password recovery was built,
+      evaluated and removed. The developer resets forgotten passwords from
+      Supabase -> Authentication -> Users. Do not rebuild without an explicit
+      product decision.
+  D9  RESOLVED 2026-11-29. The schema, RLS policies and is_admin() used to
+      exist only inside the live project. supabase/schema.sql now reproduces
+      them and has been verified against the live database.
+  D10 FR-4's secondary "Copy Order List" button is not implemented. The cart
+      drawer offers only the WhatsApp CTA. Recorded as [PENDING] in
+      requirements.txt; no phase currently covers it.
+  D11 RESOLVED 2026-11-29. Cart items were snapshots taken at "Add to Cart"
+      and never refreshed, so a price edited in /manage still displayed — and
+      was quoted in the WhatsApp message — at its old value. CartDrawer now
+      re-bases items through GET /api/cart every time it opens.
+
+
+CHECKLIST
+--------------------------------------------------------------------------------
+[x] Phase 0.1  supabase/schema.sql ....................... VERIFIED 2026-11-29
+[x] Phase 0.2  Diff schema.sql against live pg_policies + pg_proc
+[x] Phase 1.1  src/lib/supabase/public.ts (cookie-free client) ... DONE 2026-11-29
+[x] Phase 1.2  Move supabase.ts -> supabase/queries.ts, add cache() ... DONE
+[x] Phase 1.3  Update imports: layout, page, products/[slug], manage/page . DONE
+[x] Phase 1.4  revalidate = 300 on the product page ................. DONE
+[x] Phase 1.5  Verify / is no longer ƒ (Dynamic) ................... DONE
+[x] Phase 1.6  generateStaticParams on the product page (added; without it
+               revalidate alone left the route dynamic) ............. DONE
+[x] Phase 2.1  /api/revalidate: 401/403 split + same-origin check .. DONE
+[x] Phase 2.2  /login: check is_admin() and explain rejection ....... DONE
+[x] Phase 2.3  WhatsApp fallback so checkout never dead-ends .......... DONE
+[x] Phase 2.4  Number(product.price).toLocaleString("en-IN") ........ DONE
+[x] Phase 3.1  Manual acceptance tests (6 checks) ... PASSED (owner, 2026-11-30)
+[ ] Phase 3.2  Deploy — platform choice pending
+
+
+PENDING — NOT ASSIGNED TO A PHASE
+--------------------------------------------------------------------------------
+Real work items that no phase currently covers. Following the roadmap alone will
+never finish them. Each needs an explicit decision before it can be scheduled.
+
+[ ] P1  "Copy Order List" secondary button in the cart drawer (FR-4).
+        Tracked as [PENDING] in requirements.txt. Currently only the WhatsApp
+        CTA exists. Decision: build it, or remove it from requirements as
+        unnecessary for a WhatsApp-only flow.
+
+[x] P2  RESOLVED 2026-11-30. WhatsApp fallback built with option (c): the
+        number saved in /manage wins, 918210359490 is the hardcoded backstop,
+        and formatIndianPhone returns null for unusable input. Phase 2.3 is
+        done.
+
+[ ] P3  Cloudflare Worker secrets for CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY
+        and CLOUDINARY_API_SECRET.
+        Part of Phase 3.2 in principle, but easy to forget: .env.local is not
+        deployed, so photo uploads will fail in production with the same
+        generic message we just fixed locally. Set them with
+        `wrangler secret put <NAME>` before the first deploy.
+
+
+DECISIONS MADE
+--------------------------------------------------------------------------------
+2026-11-29  Admin bootstrap = Option A: Supabase dashboard + checked-in schema
+            file. Rejected Option B (self-service admin panel) because it
+            requires SUPABASE_SERVICE_ROLE_KEY and would let any existing admin
+            promote anyone. Revisit only if staff are added.
+2026-11-29  PROJECT_HANDOFF.md deleted. Its contents were absorbed into
+            AGENTS.md (rules + roadmap), supabase/schema.sql (DDL) and this
+            file (state + decisions). Nothing was lost.
+2026-11-29  requirements.txt v1.0 contradicted the built product: it specified
+            no in-app admin login, no Supabase Auth, no `admins` table and only
+            two env vars. The admin portal is the intended product, so the
+            document was wrong, not the code. requirements.txt rewritten as
+            v2.0 to describe reality; the v1 brief survives in its CHANGELOG.
+2026-11-29  Live database verified via pg_tables, pg_policies and pg_proc.
+            RLS is enabled on all three tables; all six policies match the
+            documented model; `admins` correctly has zero policies. The live
+            is_admin() is STRICTER than the original draft: search_path is
+            pinned to '' (empty) and auth.uid() is wrapped in a scalar
+            subquery. schema.sql was corrected to match the live version — the
+            database is the source of truth, not the draft.
+2026-11-29  Policy names in schema.sql changed to the live names
+            ("Public can read products", "Admins can insert products", ...).
+            The draft's names would not have matched `drop policy if exists`,
+            so running the file would have created duplicate policies instead
+            of replacing them.
+2026-11-29  The shop has TWO owners — the developer and their father. The
+            developer holds Supabase dashboard access; the father does not.
+2026-11-29  PASSWORD RESET REMOVED. /forgot-password, /auth/confirm and
+            /reset-password were built, then deleted the same day. Reasons:
+            (1) a forgotten password is not a lockout — the developer resets it
+            from Authentication -> Users in about two minutes; (2) Supabase's
+            built-in email sender is capped at 2 emails/hour project-wide and
+            can only be raised with custom SMTP, so a self-service flow is
+            LESS reliable than the dashboard; (3) with two owners, remembering
+            two passwords is not a meaningful burden. /login was reverted to
+            its original form. requirements.txt bumped to v2.1. The roadmap was
+            renumbered 0-3 accordingly.
+2026-11-29  Storefront reads AND /manage reads now share the cookie-free client.
+            /manage is force-dynamic, so nothing is cached across requests, and
+            RLS grants SELECT on products/store_settings to everyone, so the
+            results are identical with or without a session. The auth gate
+            itself still uses the cookie-backed client in manage/layout.tsx.
+            Consequence to remember: if reads are ever restricted to admins
+            (draft products, for example), /manage must switch back to the
+            cookie client — the public client would then return nothing.
+2026-11-30  /login shows two blocks: the admin sign-in form and an "Explore as
+            a buyer" card linking to /. The storefront stays 100% login-free;
+            the buyer card exists so nobody who lands on /login by mistake
+            thinks shopping needs an account. The form stays visible rather
+            than sitting behind a chooser, because the two owners sign in
+            regularly. This does NOT resolve D4: a real non-admin sign-in still
+            needs the explicit rejection planned in Phase 2.2.
+2026-11-30  Discoverability for the admin portal. Nothing linked to /manage,
+            so an owner could only reach it by bookmark or by typing the URL.
+            Added a low-key "Owner sign in" link to the storefront footer
+            pointing at /manage (which redirects to /login when signed out, so
+            it is the single URL to remember). Added noindex to /login and
+            /manage via metadata so the admin entrance never appears in search
+            results; /login needed a layout because it is a client component
+            and cannot export metadata itself. The storefront stays
+            100% login-free — the link is a footer affordance, not a gate.
+2026-11-30  UI reference: the Framer "Ecommerce Goods" template at
+            https://easier-resource-098515.framer.app/. Adopt its editorial
+            structure, Bodoni-like display scale and restraint; keep a warm
+            Mithila palette instead of its forest green. Its demo ratings,
+            reviews, shipping/returns promises and journal are fake and must
+            not be copied.
+2026-11-30  Fonts: Rozha One for Hindi (hero + Hindi CTAs), Viga for English.
+            Both ship only weight 400, normal, with no italic. The site
+            therefore has no true bold; hierarchy must come from size, colour
+            and spacing. font-synthesis-weight:none on body stops the browser
+            faking a weight. Do not use font-bold/font-semibold with these
+            families.
+2026-11-30  Hero artwork: owner chose to use public/images/hero.png as-is,
+            including its baked "शुभ मैथिल भंडार घर" and "मिथिला की केला ♦
+            मिथिला का प्यार". The brand and tagline are therefore not repeated
+            in HTML. For the record, the baked tagline is not "जे चाही, जतय
+            चाही", and "केला" reads as banana rather than "कला" (art); the
+            owner accepted the image as-is.
+2026-11-30  Hindi scope for now: hero only. The rest of the storefront stays
+            English and the navbar keeps the English "Shubh Maithil" wordmark
+            in Viga. Revisit if the owner wants a Hindi storefront.
+
+
+OPEN QUESTIONS
+--------------------------------------------------------------------------------
+Q1  RESOLVED 2026-11-30. Option (c), chosen by the owner: the number saved in
+    /manage wins, with 918210359490 hardcoded as a fallback in
+    src/lib/whatsapp.ts. Phase 2.3 is done.
+Q2  RESOLVED 2026-11-29. The live project matches supabase/schema.sql. Still
+    unverified and low priority: index existence, and EXECUTE grants on
+    is_admin() (Postgres grants to PUBLIC by default, so `anon` can likely
+    call it; harmless, returns false).
+
+
+NEXT ACTION
+--------------------------------------------------------------------------------
+Hosting decided 2026-11-30: Cloudflare Workers Free. Deployment is paused
+until the storefront UI pass is finished.
+
+UI PASS (current work)
+  Reference: https://easier-resource-098515.framer.app/ (Framer "Ecommerce
+  Goods"). Structure and editorial type, warm Mithila palette, not its green.
+
+  Done 2026-11-30:
+    - /products/[slug] now has the FR-2 quantity selector and add-to-cart
+      via src/components/ProductActions.tsx.
+    - Hero on /: public/images/hero.webp (1200x960, 288KB) in a max-w-4xl
+      frame, with Hindi CTAs "संग्रह देखें" (#catalog) and
+      "WhatsApp पर ऑर्डर करें" (wa.me). Owner chose to use the artwork
+      as-is; its baked brand and tagline are not repeated in HTML.
+    - Fonts: Rozha One (devanagari+latin) for Hindi, Viga (latin) for
+      English. Both are 400-only; font-synthesis-weight:none on body, so
+      no font-bold/font-semibold may be used with them.
+    - Navbar wordmark and footer use Viga. Catalog intro and the
+      "Showing X of Y" line now pluralise correctly.
+  Next:
+    - Owner review of the hero.
+    - Restyle the catalog: cards, filters, search, grid.
+    - Restyle the product page: breadcrumb, sticky info, related products.
+    - Restyle the cart drawer.
+    - Add the reference's trust strip / story / category tiles / footer.
+  Open: hero poster width vs a split layout; logo placement (the 2.6MB SVG
+  must be rasterised before it is served); real shipping/returns copy.
+
+DEPLOY AFTER UI (Phase 3.2), Cloudflare Workers Free
+  1. Add open-next.config.ts + wrangler.jsonc (R2 incremental cache).
+  2. Run `npx.cmd opennextjs-cloudflare build` early to test Windows support;
+     fall back to WSL or CI if it fails.
+  3. Enable R2 and create the bucket.
+  4. `wrangler login`; set CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET as
+     Worker secrets; put NEXT_PUBLIC_* values in wrangler vars.
+  5. Deploy, then smoke-test /, /products/[slug], /login, the /manage
+     redirect, /api/cart, and /api/revalidate (expect 401 signed out).
+  Research behind the choice is in the 2026-11-30 LOG entry.
+
+
+LOG
+--------------------------------------------------------------------------------
+2026-11-29  Read AGENTS.md + PROJECT_HANDOFF.md. Audited the codebase against
+            the handoff's claims. Ran npx.cmd tsc --noEmit -> clean.
+2026-11-29  Deleted PROJECT_HANDOFF.md. Rewrote AGENTS.md with product rules,
+            the Supabase client architecture rule, the phase roadmap and the
+            acceptance tests. Created progress.txt. Drafted supabase/schema.sql
+            (unverified). No application code changed.
+2026-11-29  Rewrote requirements.txt as v2.0: roles, FR-5 to FR-8, database
+            schema, security model, env vars, packages, non-goals, changelog.
+            No application code changed.
+2026-11-29  Received pg_tables, pg_policies and pg_proc output from the live
+            project. Verified: RLS enabled on all three tables, all six
+            policies correct, `admins` has zero policies, is_admin() is
+            SECURITY DEFINER with search_path = '' and (select auth.uid()).
+            Rewrote supabase/schema.sql to match. Phase 0 closed.
+2026-11-29  Built /forgot-password, /auth/confirm and /reset-password, and
+            added a reset link plus ?reset / ?error handling to /login.
+            Verified with tsc and npm run build. Build output showed all 10
+            routes as ƒ (Dynamic), confirming D1.
+2026-11-29  REMOVED the same password-reset flow at the owner's direction.
+            Deleted src/app/forgot-password, src/app/auth/confirm and
+            src/app/reset-password; reverted src/app/login/page.tsx to its
+            original form. Updated AGENTS.md (Phase 1 replaced, phases
+            renumbered, "deliberately not implemented" section added) and
+            requirements.txt (FR-5, non-goals, v2.1 changelog).
+            Verified after removal: npm run build clean with 7 routes
+            (/, /_not-found, /api/cloudinary-sign, /api/revalidate, /login,
+            /manage, /products/[slug]); npx.cmd tsc --noEmit clean.
+2026-11-29  /manage: replaced the free-text Category input with a <select>
+            driven by CATEGORY_ORDER (4 canonical categories), plus any legacy
+            category already stored on a product so older rows stay editable
+            without silently changing on save. Removed the now-redundant
+            quick-pick category buttons. Added a Select component beside Field.
+            Verified: npx.cmd tsc --noEmit clean; npm run build clean.
+2026-11-29  Diagnosed the failing photo upload. The cause was NOT code.
+            CLOUDINARY_CLOUD_NAME was set to "Root" (a media-library folder)
+            while CLOUDINARY_API_KEY/SECRET were valid for a different cloud.
+            Confirmed with a read-only Admin API call: real credentials gave
+            "cloud_name mismatch", and only a deliberately corrupted secret
+            gave "api_secret mismatch" — proving the key/secret pair was
+            correct. The owner corrected the cloud name; upload then worked
+            end to end and the image rendered on the storefront.
+2026-11-29  Hardened uploadPhoto in src/components/ManageClient.tsx:
+            surfaces Cloudinary's error.message instead of a generic
+            "Photo upload failed"; rejects files over 10 MB with the real
+            size; clears the file input so the same file can be retried;
+            tolerates a non-JSON response from /api/cloudinary-sign.
+            Verified: npx.cmd tsc --noEmit clean; npm run build clean.
+2026-11-29  Added a "PENDING — NOT ASSIGNED TO A PHASE" section to this file
+            with P1 (Copy Order List button), P2 (WhatsApp fallback decision,
+            blocks Phase 2.3) and P3 (Cloudflare Worker secrets before first
+            deploy). These were previously only mentioned inside the defect
+            list and open questions, where they were easy to miss.
+2026-11-29  PHASE 1 COMPLETE. Created src/lib/supabase/public.ts (cookie-free
+            createClient, lazy singleton, no session persistence) and
+            src/lib/supabase/queries.ts (getProducts / getProductBySlug /
+            getStoreSettings, each wrapped in React cache()). Deleted
+            src/lib/supabase.ts. Repointed the four imports (layout, page,
+            products/[slug]/page, manage/page) at the new module.
+            Added revalidate = 300 to the product page and generateStaticParams
+            returning every product slug — revalidate alone left the route
+            ƒ (Dynamic) because a dynamic segment with no params has nothing
+            to prerender. dynamicParams stays true, so new products still
+            render on demand.
+            Verified: npx.cmd tsc --noEmit clean. npm run build now reports
+            ○ / (1m), ○ /login, ● /products/[slug] (5m, prerendered
+            /products/paag), ƒ /manage, ƒ /api/*. next start smoke test:
+            / and /products/paag both 200 with x-nextjs-cache: HIT;
+            /manage 307 -> /login while signed out; /products/nope 404.
+            D1 and D2 are closed. /api/revalidate can purge something for the
+            first time.
+2026-11-29  Fixed stale cart prices (D11). The cart persisted a full product
+            snapshot, so a price edited in /manage kept displaying — and was
+            quoted in the WhatsApp message — at the old value. Added
+            syncItems(products) to src/store/cart.ts (re-base items on fresh
+            rows, keep quantities, drop deleted products, report whether
+            anything changed) and a public GET /api/cart?id=... route that
+            returns current rows via the cookie-free client with
+            Cache-Control: no-store. CartDrawer now refreshes on open, shows
+            "updated with the latest prices" or "N items ... removed", and
+            labels out-of-stock lines. The refresh is best-effort: a failure
+            leaves the cart untouched rather than blocking checkout.
+            Used a route handler rather than the browser Supabase client so
+            @supabase/supabase-js stays out of the storefront bundle.
+            Verified: npx.cmd tsc --noEmit clean; npm run build clean.
+            /api/cart returns the live row, dedupes repeated ids, returns
+            {"products":[]} for a malformed id, no ids, or a deleted product,
+            and sends Cache-Control: no-store. /products/makhana and / both
+            answer x-nextjs-cache: HIT carrying the current price.
+            NOTE: the catalog changed while this was being built — paag was
+            deleted and makhana created — so one build ran against an empty
+            products table and prerendered no product pages. That is correct
+            behaviour, not a regression: generateStaticParams is a build-time
+            snapshot and dynamicParams renders new slugs on demand.
+2026-11-30  Closed the checkout race in CartDrawer. The "Order on WhatsApp"
+            link is now inert while /api/cart is in flight: it reads
+            "Checking latest prices…", sets aria-disabled and prevents
+            navigation, so a stale total cannot be quoted. The request aborts
+            after 5 seconds and the link is re-enabled on success, failure or
+            timeout, so a slow or broken network never traps the customer.
+            Closing the drawer mid-request aborts it and suppresses the state
+            update. Verified: npx.cmd tsc --noEmit clean; npm run build clean
+            with the same routes.
+2026-11-30  PHASE 2.1 DONE. Rewrote src/app/api/revalidate/route.ts.
+            isSameOriginRequest() rejects a request whose Origin does not
+            match the host (and protocol, honouring x-forwarded-proto) or
+            whose Sec-Fetch-Site is anything but same-origin; a request with
+            no Origin at all is refused. Auth now answers 401 when no user is
+            signed in and 403 when the user is not in public.admins.
+            Also fixed ManageClient.revalidate(), which discarded the
+            response: it now reports a 401 (session expired) or any other
+            failure in the status line instead of failing silently.
+            Verified: npx.cmd tsc --noEmit clean; npm run build clean.
+            next start matrix: no Origin -> 403; same Origin -> 401; same
+            Origin without Sec-Fetch-Site -> 401; evil Origin -> 403; same
+            Origin + cross-site -> 403; same Origin + same-site -> 403;
+            https Origin against an http server -> 403; GET -> 405.
+            The non-admin 403 branch is NOT runtime-tested — it needs a
+            signed-in non-admin account. Covered by acceptance test 3.
+            Confirmed by the owner on 2026-11-29 that an edit in /manage now
+            reaches the storefront, so the save -> revalidatePath path works
+            against a real cache.
+2026-11-30  /login: split the single card into two blocks. Left, the existing
+            sign-in form retitled "Sign in as admin"; right, an "Explore as a
+            buyer" card linking to /. Storefront and auth logic unchanged —
+            the buyer card is only a link. Verified: npx.cmd tsc --noEmit
+            clean; npm run build clean; /login is still ○ (Static) and the
+            prerendered HTML contains both blocks plus href="/".
+2026-11-30  Admin portal discoverability. Added an "Owner sign in" link to the
+            storefront footer pointing at /manage. /manage already redirects to
+            /login when signed out, so owners get one URL to remember and a
+            visible way in on a new device. Added noindex metadata to /login
+            (via a new src/app/login/layout.tsx, since the page is a client
+            component) and to /manage.
+            Verified: npx.cmd tsc --noEmit clean (after deleting a stale
+            .next/dev, now documented in AGENTS.md); npm run build clean; /
+            is still ○ and its static HTML carries the footer link and
+            href="/manage"; /login is still ○ and its HTML carries noindex;
+            /manage stays ƒ.
+2026-11-30  PHASE 2.2 DONE (D4). /login now calls rpc("is_admin") after a
+            successful signInWithPassword. When it returns false the session is
+            signed out and the form shows "This account is not an approved
+            admin."; an rpc error shows "Could not verify admin access. Please
+            try again." so a network failure is not mistaken for a rejection.
+            The redirect to /manage only happens for a confirmed admin.
+            Verified: npx.cmd tsc --noEmit clean; npm run build clean with the
+            same route shape; the rejection strings are present in the built
+            client bundle. The non-admin path is not runtime-tested — it needs
+            a signed-in non-admin account (acceptance test 3).
+2026-11-30  PHASE 2.4 DONE (D6). Price display is now
+            Number(product.price).toLocaleString("en-IN") in the product page,
+            ProductCard, CartDrawer and the /manage list. The /manage list
+            previously printed the raw value, so ₹1,250 rendered as ₹1250.
+            The Number() guard matters: "1250".toLocaleString("en-IN")
+            returns "1250" unchanged, so a numeric-as-string would have stayed
+            unformatted. Verified: npx.cmd tsc --noEmit clean; npm run build
+            clean; node check of the formatter (1250 -> 1,250,
+            125000 -> 1,25,000); product page HTML shows the formatted price.
+2026-11-30  PHASE 2.3 DONE (D5, Q1). Owner chose option (c): the number saved
+            in /manage wins, with 918210359490 hardcoded as a backstop in
+            src/lib/whatsapp.ts. formatIndianPhone now returns null unless the
+            input resolves to a 10-digit Indian mobile (first digit 6-9), so
+            "12345" no longer becomes https://wa.me/12345. Added
+            resolveWhatsAppNumber(configured) and made buildCartWhatsAppUrl
+            return null when no valid number exists. CartDrawer renders the
+            WhatsApp link whenever a URL can be built (DB value or fallback),
+            and shows "Checkout is temporarily unavailable while our WhatsApp
+            number is updated" instead of a silent disabled button if both
+            fail. The empty-cart disabled button is unchanged.
+            Verified: npx.cmd tsc --noEmit clean; npm run build clean with the
+            same route shape; direct matrix on the real module (10-digit,
+            +91 with spaces, 0-prefixed, 91-prefixed, empty, "12345",
+            10 digits starting 1, 12 digits not starting 91) all pass;
+            buildCartWhatsAppUrl("") produces wa.me/918210359490.
+            PHASE 2 COMPLETE.
+2026-11-30  Phase 3.1 reported PASSED by the owner: all six manual acceptance
+            tests in AGENTS.md (login-free storefront, /manage redirect,
+            non-admin rejection, full admin CRUD + settings + upload,
+            immediate storefront updates, secret handling). Not re-run by the
+            agent.
+2026-11-30  Deployment platform research. Current facts checked against
+            vendor docs:
+            - Cloudflare Workers Free: 100k requests/day, 10ms CPU/request,
+              static assets free/unlimited, no cold starts. R2 free 10GB,
+              DO/D1 free tiers. Already the project target; OpenNext supports
+              Next 16. Risk: /manage SSR may exceed 10ms CPU; Workers Paid is
+              $5/mo. R2 needs a subscription checkout even for free usage.
+              OpenNext does not guarantee Windows builds; WSL or CI may be
+              needed if the local build fails.
+            - Netlify Free: 300 credits/month hard cap (15 credits per
+              production deploy, 20 credits/GB bandwidth, 2 credits/10k
+              requests, 10 credits/GB-hour compute); site pauses at zero.
+              Next.js 16 fully supported via the OpenNext adapter.
+            - Vercel Hobby: 100GB bandwidth, 1M invocations, 4 CPU-hours,
+              native Next.js 16, but ToS section 4 restricts Hobby to
+              personal/non-commercial use; this is a commercial shop. Pro is
+              $20/mo. Hobby content may also be used for AI training by
+              default (paid Pro opts out).
+            - Render Free: spins down after 15 idle minutes, ~1 minute cold
+              start, ephemeral filesystem. Not suitable for a shop.
+            Recommendation: Cloudflare Workers Free. Decision pending.
+2026-11-30  Hosting decided by the owner: Cloudflare Workers Free. Deployment
+            is paused until the storefront UI pass is done. Phase 3.2 remains
+            pending.
+2026-11-30  Storefront UI audit. Found that /products/[slug] rendered image,
+            category, name, unit, price, stock and description but no quantity
+            selector and no add-to-cart action, although FR-2 requires both.
+            ProductCard had the cart wiring; the detail page never did, so the
+            highest-intent page was a dead end. Not a crash and not caught by
+            tsc or the build, because the code was absent rather than wrong.
+            FIXED: new src/components/ProductActions.tsx (client component,
+            mounted guard against sessionStorage hydration, stepper after add,
+            disabled when out of stock), imported into
+            src/app/products/[slug]/page.tsx below the stock status.
+            Verified: npx.cmd tsc --noEmit clean; npm run build clean with the
+            route shape unchanged (○ /, ○ /login, ● /products/[slug],
+            ƒ /manage, ƒ /api/*).
+            Remaining audit findings are listed in NEXT ACTION: no hero, mixed
+            container widths, unused brand tokens, no loading/error/not-found
+            files, system-ui typography.
+2026-11-30  UI pass step 1: hero.
+            - Converted public/images/hero.png (3.2MB, 1402x1122) to
+              public/images/hero.webp (1200x960, 288KB) with sharp.
+            - Added Rozha One (devanagari+latin) and Viga (latin) through
+              next/font/google, variables --font-rozha-loaded and
+              --font-viga-loaded, exposed as font-rozha / font-viga in
+              globals.css. Both families are 400-only, so body now sets
+              font-synthesis-weight:none.
+            - New src/components/Hero.tsx: poster image at max-w-4xl with
+              priority, Hindi alt text, and CTAs "संग्रह देखें" (#catalog)
+              and "WhatsApp पर ऑर्डर करें" (resolved number, general
+              message). The owner chose to keep the artwork's baked text, so
+              the hero does not repeat the brand/tagline in HTML.
+            - page.tsx renders Hero above CatalogClient; CatalogClient now
+              has id="catalog" and scroll-mt-20 for the sticky navbar.
+            - Navbar wordmark, cart button and footer switched to Viga.
+              Catalog intro and "Showing X of Y" now handle singular/plural.
+            - Verified: npx.cmd tsc --noEmit clean; npm run build clean with
+              the same route shape. CDP screenshots at 1440x1000 and 390x844
+              confirmed the hero renders, the Hindi CTAs use Rozha One, and
+              the mobile layout has no horizontal overflow (docScroll 390).
+            Next: owner review, then catalog, product page and cart restyle.
+            The 2.6MB traced logo.svg is still unused and must be rasterised
+            before it is served; the 3.2MB hero.png also remains in public
+            unreferenced.

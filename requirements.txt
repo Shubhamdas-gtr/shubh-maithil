@@ -1,0 +1,294 @@
+================================================================================
+PROJECT: SHUBH MAITHIL — ONE-STOP MITHILA PRODUCTS WEB STORE
+================================================================================
+Document  : Product and technical requirements
+Version   : 2.1
+Updated   : 2026-11-29
+Supersedes: v1.0 (zero-auth brief, dashboard-only catalog management)
+
+NOTE ON VERSION 2.0
+  v1.0 described a catalog managed entirely from the Supabase Dashboard, with
+  no in-app admin login and no Supabase Auth. That was the original plan. An
+  owner admin portal was subsequently built as a deliberate upgrade, so v1.0
+  no longer described the product. This document describes what the product
+  actually is.
+
+  Authoritative companion documents:
+    AGENTS.md     -> engineering rules, architecture constraints, roadmap
+    progress.txt  -> current implementation status and open defects
+    supabase/schema.sql -> canonical DDL
+
+
+1. BUSINESS & CORE OBJECTIVE
+--------------------------------------------------------------------------------
+- A mobile-first online catalog and WhatsApp-order web application specializing
+  in authentic Mithila products: Makhana and regional foods, Madhubani art and
+  handicrafts, Mithila Paag and traditional attire, festive and ritual
+  essentials.
+- Built for a family business targeting near-zero recurring infrastructure cost
+  by staying inside the free tiers of Supabase, Cloudinary and Cloudflare.
+- Customers never create an account, never log in, and never pay on-site.
+- The shop owner manages the catalog through a private, password-protected
+  admin portal. No developer involvement is needed for day-to-day edits.
+
+
+2. TECH STACK & RUNTIME
+--------------------------------------------------------------------------------
+- Framework     : Next.js App Router, TypeScript
+- Styling       : Tailwind CSS v4, lucide-react icons
+- Client state  : Zustand, persisted to sessionStorage (temporary cart only)
+- Database      : Supabase PostgreSQL with Row Level Security
+- Auth          : Supabase Auth (email + password), owner-only
+- Images        : Cloudinary CDN, direct browser uploads with signed parameters
+- Checkout      : WhatsApp Click-to-Chat (https://wa.me/<number>?text=...)
+- Hosting       : Cloudflare Workers with static assets,
+                  via @opennextjs/cloudflare
+- Image handling: next/image with `unoptimized: true`; Cloudinary performs
+                  f_auto,q_auto delivery transformations itself
+
+
+3. ROLES & ACCESS MODEL
+--------------------------------------------------------------------------------
+[ROLE-1] Visitor
+  - Anonymous. Full read access to the catalog.
+  - Never prompted to sign in anywhere on the storefront.
+  - No account, no profile, no session beyond the browser tab.
+
+[ROLE-2] Admin
+  - A Supabase Auth user whose `id` exists in `public.admins`.
+  - Reaches `/login` and `/manage`.
+  - Authorization is verified server-side on every protected entry point.
+    Hiding UI controls is never treated as authorization.
+
+[ROLE-3] Nobody else
+  - No customer accounts.
+  - No staff roles, no per-permission model. Admin is binary.
+
+
+4. FUNCTIONAL REQUIREMENTS
+--------------------------------------------------------------------------------
+
+[FR-1] Public Product Catalog — `/`
+  - Server-rendered read of all rows from `products`, plus `store_settings`.
+  - Display per product: image, name, category badge, `unit_label`
+    (e.g. "500g Pack", "1 Piece"), price in INR, stock status.
+  - Instant client-side search across product name, description, unit label,
+    and category synonyms.
+  - Category filter pills derived dynamically from the products present.
+  - Featured products (`is_featured = true`) highlighted and ordered first.
+  - Out-of-stock products remain visible but cannot be added to the cart.
+
+[FR-2] Product Detail — `/products/[slug]`
+  - Server-rendered, SEO-friendly page.
+  - `generateMetadata` produces a per-product title and description.
+  - Unknown slug returns the 404 page via `notFound()`.
+  - Shows full description, unit label, price, stock status, quantity selector
+    and an add-to-cart action.
+
+[FR-3] Temporary Cart — slide-out drawer
+  - Stored strictly in browser `sessionStorage` through Zustand.
+  - Zero database rows for users, carts or orders.
+  - Supports add, increment, decrement, remove, clear, and a live INR total.
+  - Out-of-stock products cannot be added.
+  - Survives page reloads within the tab; dies when the tab closes.
+
+[FR-4] WhatsApp Checkout — no on-site payment
+  - Primary CTA "Order on WhatsApp" opens
+    `https://wa.me/<number>?text=<encoded message>`.
+  - Number is read from `store_settings.whatsapp_number`; if that value is
+    empty or malformed, the shop's own number in `src/lib/whatsapp.ts` is used
+    instead. A valid database value always wins.
+  - Pre-filled message contains:
+      1) A greeting naming the store
+      2) A numbered list of items with unit label, quantity, line subtotal
+      3) The grand total, bolded: `*Total Amount: Rs X,XXX*`
+      4) A request for payment details and delivery confirmation
+  - Clear microcopy stating that payment details are shared on WhatsApp after
+    the order is confirmed.
+  - If the stored number is missing or malformed, checkout must degrade
+    gracefully rather than presenting a dead button with no explanation.
+  - [PENDING] Secondary "Copy Order List" button as a fallback for very large
+    carts and desktop browsers.
+
+[FR-5] Admin Authentication — `/login`
+  - Email and password sign-in through Supabase Auth.
+  - A successful sign-in by a user who is NOT in `public.admins` must be
+    rejected with an explicit message and signed out again. It must not bounce
+    silently between `/login` and `/manage`.
+  - Password recovery is intentionally OUT of scope. A forgotten password is
+    reset by the developer from Supabase -> Authentication -> Users. A
+    self-service email flow was evaluated and rejected on 2026-11-29: the
+    built-in Supabase sender is capped at 2 emails per hour project-wide, which
+    makes it less reliable than the dashboard for a two-owner shop.
+
+[FR-6] Catalog Manager — `/manage`
+  - Protected by a server layout that requires both an authenticated user and
+    a true `public.is_admin()` result.
+  - Mobile-first layout, all touch targets at least 44px tall.
+  - Product search across name, category and slug.
+  - Create and edit products, including an auto-generated slug from the name
+    that the admin can override manually.
+  - One-tap stock toggle.
+  - Delete with a confirmation prompt naming the product.
+  - Edit the store WhatsApp number.
+  - Sign out.
+
+[FR-7] Image Upload
+  - Admin selects a photo from their phone; the browser uploads it directly to
+    Cloudinary.
+  - `POST /api/cloudinary-sign` returns the signature only after verifying the
+    caller is an authenticated admin.
+  - Signature is produced with Web Crypto:
+    `crypto.subtle.digest('SHA-1', ...)` over
+    `folder=shubh-maithil/products&timestamp=<unix seconds>`.
+  - The returned `secure_url` is stored in `products.image_url`.
+  - The Cloudinary Node SDK must never be installed or imported.
+
+[FR-8] Cache Revalidation
+  - Every successful admin write must call `POST /api/revalidate`.
+  - That endpoint re-verifies admin membership independently, then revalidates
+    `/` and the `/products/[slug]` route.
+  - Storefront pages must remain statically renderable so this revalidation has
+    an effect.
+
+
+5. DATABASE SCHEMA (SUPABASE POSTGRESQL)
+--------------------------------------------------------------------------------
+Canonical DDL lives in `supabase/schema.sql`. Summary:
+
+TABLE products
+  - id          uuid, primary key, default gen_random_uuid()
+  - name        text, not null
+  - slug        text, not null, unique
+  - category    text, not null
+  - unit_label  text, nullable
+  - description text, nullable
+  - price       numeric(10,2), not null, check (price >= 0)
+  - image_url   text, nullable
+  - in_stock    boolean, not null, default true
+  - is_featured boolean, not null, default false
+  - created_at  timestamptz, not null, default now()
+
+TABLE store_settings
+  - id              integer, primary key, check (id = 1)
+  - store_name      text, not null, default 'Shubh Maithil'
+  - whatsapp_number text, not null, international digits e.g. '919876543210'
+  - updated_at      timestamptz, not null, default now()
+
+  Exactly one row exists, with id = 1. It is seeded and never deleted.
+
+TABLE admins
+  - user_id    uuid, primary key, references auth.users(id) on delete cascade
+  - created_at timestamptz, not null, default now()
+
+  Membership only. Passwords and emails stay in Supabase Auth; they are never
+  duplicated here.
+
+  Grant access : insert into public.admins (user_id) values ('<uuid>');
+  Revoke access: delete from public.admins where user_id = '<uuid>';
+
+
+6. SECURITY MODEL
+--------------------------------------------------------------------------------
+Row Level Security is enabled on every table.
+
+  products
+    - SELECT: public (anonymous included)
+    - INSERT / UPDATE / DELETE: authenticated admins only
+
+  store_settings
+    - SELECT: public
+    - UPDATE: authenticated admins only
+    - No INSERT or DELETE policy; the single row is seeded by DDL
+
+  admins
+    - RLS enabled with ZERO policies. Unreachable from anon and from
+      authenticated clients. Managed only through the SQL editor.
+
+Authorization helper:
+  - `public.is_admin()` is `security definer`, `stable`, with a pinned
+    `search_path`, returning true when `auth.uid()` appears in `public.admins`.
+  - `security definer` is required so the policies can read `admins` while RLS
+    is active on it, without recursing.
+  - Execute is granted to `authenticated` only.
+
+Server-side enforcement points, each independently verifying membership:
+  - `/manage` layout
+  - `/api/cloudinary-sign`
+  - `/api/revalidate`
+
+
+7. ENVIRONMENT VARIABLES
+--------------------------------------------------------------------------------
+  NEXT_PUBLIC_SUPABASE_URL                 public
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY     public
+  CLOUDINARY_CLOUD_NAME                    server-only in practice
+  CLOUDINARY_API_KEY                       server-only in practice
+  CLOUDINARY_API_SECRET                    SERVER-ONLY — never prefixed with
+                                           NEXT_PUBLIC_
+
+  `CLOUDINARY_API_SECRET` must exist only in `.env.local` and in deployment
+  secrets. `.gitignore` already excludes `.env`, `.env.local` and
+  `.env.*.local`.
+
+
+8. NPM PACKAGES
+--------------------------------------------------------------------------------
+Runtime dependencies:
+  next, react, react-dom
+  @supabase/supabase-js        data access
+  @supabase/ssr                cookie-backed auth clients
+  zustand                      sessionStorage cart
+  lucide-react                 icons
+
+Development dependencies:
+  typescript, @types/node, @types/react, @types/react-dom
+  tailwindcss, @tailwindcss/postcss
+  @opennextjs/cloudflare, wrangler
+
+
+9. NON-GOALS
+--------------------------------------------------------------------------------
+Explicitly out of scope. Do not implement without a product decision from the
+owner:
+
+  - Customer accounts, sign-up, or any customer login
+  - `orders` table, order history, or order tracking
+  - `carts` table or any server-side cart
+  - Online payment, payment gateway, or checkout page
+  - Inventory counts beyond a boolean `in_stock`
+  - Multi-vendor, multi-store, or multi-currency support
+  - Staff roles or granular permissions; admin is binary
+  - Email marketing, newsletters, or push notifications
+  - Self-service password recovery; reset via the Supabase dashboard instead
+
+
+10. DOCUMENT MAP
+--------------------------------------------------------------------------------
+  requirements.txt      This file. What the product must do.
+  AGENTS.md             How to build it: architecture rules, roadmap, tests.
+  progress.txt          Where work stopped: defects, checklist, decisions.
+  supabase/schema.sql   Canonical database DDL (currently unverified against
+                        the live project; see AGENTS.md Phase 0).
+
+
+11. CHANGELOG
+--------------------------------------------------------------------------------
+  v2.2  2026-11-30  FR-4: checkout falls back to the shop's own WhatsApp number
+                    (918210359490) when store_settings.whatsapp_number is empty
+                    or malformed; a valid database value always wins.
+                    formatIndianPhone now rejects unusable input instead of
+                    producing a dead wa.me link.
+  v2.1  2026-11-29  Removed self-service password recovery from FR-5 and added
+                    it to non-goals. Reason: the built-in Supabase email sender
+                    is capped at 2 emails/hour project-wide, so the dashboard
+                    reset is the more reliable path for a two-owner shop.
+                    /forgot-password, /reset-password and /auth/confirm were
+                    removed from the codebase.
+  v2.0  2026-11-29  Rewritten to match the implemented admin-portal
+                    architecture. Added roles, security model, admin auth,
+                    image upload and revalidation requirements. Recorded the
+                    pending "Copy Order List" button. Enumerated non-goals.
+  v1.0  original    Zero-auth brief: catalog managed entirely from the
+                    Supabase Dashboard, no in-app login, no Supabase Auth.
+================================================================================
