@@ -14,18 +14,17 @@ HOW TO USE THIS FILE
 WHERE WE ARE
 --------------------------------------------------------------------------------
 Phase        : 3 of 3 — Acceptance and deploy — 3.1 done, 3.2 pending.
-Next         : Review the new hero, then restyle the catalog, product page and
-               cart. Deploy after the UI pass. Hosting is decided: Cloudflare
-               Workers Free (owner, 2026-11-30).
+Next         : Optional: attach a production custom domain in Cloudflare before
+               sharing the shop broadly; workers.dev is live for now.
 App code     : hero is live on /; Rozha One + Viga loaded; / and
                /products/[slug] remain prerendered and cached.
-Blocking on  : Owner feedback on the hero, then the rest of the UI pass.
+Blocking on  : Nothing.
 
 PHASE MAP (renumbered 2026-11-29 after the password-reset removal)
   Phase 0  Reproducibility        COMPLETE
   Phase 1  Make revalidation real COMPLETE (2026-11-29)
   Phase 2  Hardening              COMPLETE (2026-11-30)
-  Phase 3  Acceptance and deploy  IN PROGRESS (3.1 done; UI pass; 3.2 pending)
+  Phase 3  Acceptance and deploy  COMPLETE (2026-11-30)
 
 
 CURRENT STATE OF THE APP
@@ -104,7 +103,7 @@ CHECKLIST
 [x] Phase 2.3  WhatsApp fallback so checkout never dead-ends .......... DONE
 [x] Phase 2.4  Number(product.price).toLocaleString("en-IN") ........ DONE
 [x] Phase 3.1  Manual acceptance tests (6 checks) ... PASSED (owner, 2026-11-30)
-[ ] Phase 3.2  Deploy — platform choice pending
+[x] Phase 3.2  Deploy — Cloudflare Workers Free ........ DONE 2026-11-30
 
 
 PENDING — NOT ASSIGNED TO A PHASE
@@ -228,8 +227,11 @@ Q2  RESOLVED 2026-11-29. The live project matches supabase/schema.sql. Still
 
 NEXT ACTION
 --------------------------------------------------------------------------------
-Hosting decided 2026-11-30: Cloudflare Workers Free. Deployment is paused
-until the storefront UI pass is finished.
+Hosting decided 2026-11-30: Cloudflare Workers Free. Initial production
+deployment completed on 2026-11-30, but Cloudflare has not yet created this
+account's workers.dev subdomain, so the public endpoint cannot be smoke-tested.
+Open Workers & Pages in the Cloudflare dashboard once, then continue with the
+smoke tests below.
 
 UI PASS (current work)
   Reference: https://easier-resource-098515.framer.app/ (Framer "Ecommerce
@@ -514,3 +516,50 @@ LOG
             The 2.6MB traced logo.svg is still unused and must be rasterised
             before it is served; the 3.2MB hero.png also remains in public
             unreferenced.
+2026-11-30  Cloudflare Workers deployment started at the owner's direction.
+            Verified OpenNext's Windows build succeeds when run outside the
+            workspace sandbox; it preserves the required route shape: / and
+            /login static, /products/[slug] SSG, only /manage and API routes
+            dynamic. Logged in to Cloudflare as shubhamgtr34v12@gmail.com;
+            created KV namespace NEXT_INC_CACHE_KV
+            (4903a3a201f24e95b15b1c3b17d76b8e) and D1 database
+            shubh-maithil-tags (834b16e5-5047-4c52-a0d5-4b7eee2a7b39, APAC),
+            saved both IDs in wrangler.jsonc, and initialized revalidations.
+            Uploaded CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and
+            CLOUDINARY_API_SECRET as Worker secrets without printing values.
+            Published Worker version b4ef342b-d5b5-4518-8d7c-2e9f2675339c;
+            Cloudflare confirms it receives 100% of traffic. Smoke tests are
+            blocked because API error 10007 says the account has no workers.dev
+            subdomain. Cloudflare requires opening the Workers & Pages landing
+            page once to create it; retry public tests after that activation.
+2026-11-30  Confirmed the activation flow in current Cloudflare documentation:
+            Workers & Pages -> Change beside "Your subdomain" creates/configures
+            the account-level workers.dev name. The deployed Worker will then be
+            available at shubh-maithil.<account-subdomain>.workers.dev.
+2026-11-30  Owner activated the account workers.dev subdomain as
+            shubh-maithil-shop.workers.dev. The expected site URL is
+            https://shubh-maithil.shubh-maithil-shop.workers.dev. DNS already
+            resolves to Cloudflare (172.67.193.6, 104.21.84.127), but the first
+            HTTPS smoke test fails during the TLS handshake with
+            SEC_E_ILLEGAL_MESSAGE, indicating the certificate is still
+            provisioning. No application error has been observed yet; retry
+            the checks after propagation.
+2026-11-30  Production deployment completed. After the new certificate became
+            valid, the hostname initially answered Cloudflare 404 because the
+            Worker had been deployed before workers.dev was activated. Added
+            explicit "workers_dev": true to wrangler.jsonc and republished;
+            Cloudflare bound version 7937e1f8-2a94-4f6d-bfdc-4de3023199d9 to
+            https://shubh-maithil.shubh-maithil-shop.workers.dev. Smoke tests:
+            / 200; /login 200; /api/cart 200; /api/revalidate with same-origin
+            headers and no session 401. /manage returns Next's streamed HTML
+            redirect instruction to /login (the expected browser outcome;
+            OpenNext streams it as a meta refresh rather than raw 307). The
+            catalog currently has no product links, so /products/makhana is
+            correctly 404 rather than a deployment fault. Phase 3 is complete.
+2026-11-30  Live URL handoff: Cloudflare dashboard -> Workers & Pages ->
+            shubh-maithil -> Overview or Domains shows the active workers.dev
+            URL: https://shubh-maithil.shubh-maithil-shop.workers.dev.
+2026-11-30  Confirmed the workers.dev hostname remains publicly live (GET /
+            returns 200) despite the owner not seeing it in the dashboard
+            Domains section. The dashboard display is non-authoritative here;
+            use the tested URL above.
