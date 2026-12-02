@@ -29,10 +29,29 @@
       "database_id": "834b16e5-5047-4c52-a0d5-4b7eee2a7b39"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        // Runs time-based ISR revalidations. Without this binding OpenNext
+        // falls back to a dummy queue and stale pages never refresh.
+        "name": "NEXT_CACHE_DO_QUEUE",
+        "class_name": "DOQueueHandler"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DOQueueHandler"]
+    }
+  ],
   "vars": {
     // Public by design: the Supabase URL and publishable key are shipped to
     // every browser. Secrets (CLOUDINARY_*) are Worker secrets, not vars.
     "NEXT_PUBLIC_SUPABASE_URL": "https://pqbbbyuawzvnyioanhda.supabase.co",
-    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_JjLXcthkFAaoKCqeh8keVg_nyqcgzlg"
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_JjLXcthkFAaoKCqeh8keVg_nyqcgzlg",
+    // Canonical origin for metadata, robots.txt and sitemap.xml. Update this
+    // and the fallback in src/lib/site.ts when a custom domain is attached.
+    "SITE_URL": "https://shubh-maithil.shubh-maithil-shop.workers.dev"
   }
 }

@@ -1,6 +1,6 @@
 SHUBH MAITHIL — PROGRESS LOG
 ================================================================================
-Last updated : 2026-11-30
+Last updated : 2026-12-02
 Maintained by: the agent, at the end of every working turn.
 
 HOW TO USE THIS FILE
@@ -13,12 +13,16 @@ HOW TO USE THIS FILE
 
 WHERE WE ARE
 --------------------------------------------------------------------------------
-Phase        : 3 of 3 — Acceptance and deploy — 3.1 done, 3.2 pending.
-Next         : Optional: attach a production custom domain in Cloudflare before
-               sharing the shop broadly; workers.dev is live for now.
-App code     : hero is live on /; Rozha One + Viga loaded; / and
-               /products/[slug] remain prerendered and cached.
-Blocking on  : Nothing.
+Phase        : 3 of 3 — COMPLETE. The shop is live on Cloudflare Workers Free.
+Live URL     : https://shubh-maithil.shubh-maithil-shop.workers.dev
+Next         : Owner must add real products in /manage. The live catalog is
+               currently empty, so /products/[slug] has nothing to render.
+App code     : Hero, catalog, product page and cart restyled; Rozha One + Viga
+               loaded; / and /products/[slug] remain prerendered and cached.
+SEO          : metadataBase, canonical URLs, sitemap.xml, robots.txt and a
+               1200x630 OG image are live.
+Blocking on  : Product data (owner action), not code. A custom domain is
+               optional and needs the owner's domain.
 
 PHASE MAP (renumbered 2026-11-29 after the password-reset removal)
   Phase 0  Reproducibility        COMPLETE
@@ -78,9 +82,8 @@ Known defects (D10 unassigned):
   D9  RESOLVED 2026-11-29. The schema, RLS policies and is_admin() used to
       exist only inside the live project. supabase/schema.sql now reproduces
       them and has been verified against the live database.
-  D10 FR-4's secondary "Copy Order List" button is not implemented. The cart
-      drawer offers only the WhatsApp CTA. Recorded as [PENDING] in
-      requirements.txt; no phase currently covers it.
+  D10 RESOLVED 2026-11-30. FR-4's secondary "Copy Order List" button is in
+      the cart drawer, with a clipboard attempt and a manual textarea fallback.
   D11 RESOLVED 2026-11-29. Cart items were snapshots taken at "Add to Cart"
       and never refreshed, so a price edited in /manage still displayed — and
       was quoted in the WhatsApp message — at its old value. CartDrawer now
@@ -104,6 +107,13 @@ CHECKLIST
 [x] Phase 2.4  Number(product.price).toLocaleString("en-IN") ........ DONE
 [x] Phase 3.1  Manual acceptance tests (6 checks) ... PASSED (owner, 2026-11-30)
 [x] Phase 3.2  Deploy — Cloudflare Workers Free ........ DONE 2026-11-30
+[x] Phase D.1  metadataBase + canonical URLs ................. DONE 2026-12-02
+[x] Phase D.2  sitemap.xml + robots.txt sitemap reference .... DONE 2026-12-02
+[x] Phase D.3  1200x630 Open Graph image .................... DONE 2026-12-02
+[x] Phase D.4  Empty-catalog state with WhatsApp CTA ......... DONE 2026-12-02
+[x] Phase D.5  Durable Object ISR queue (stale-page fix) ..... DONE 2026-12-02
+[ ] Phase D.6  Custom domain ................................. OWNER DECISION
+[ ] Phase D.7  Restyle /login and /manage .................... OPTIONAL
 
 
 PENDING — NOT ASSIGNED TO A PHASE
@@ -111,22 +121,18 @@ PENDING — NOT ASSIGNED TO A PHASE
 Real work items that no phase currently covers. Following the roadmap alone will
 never finish them. Each needs an explicit decision before it can be scheduled.
 
-[ ] P1  "Copy Order List" secondary button in the cart drawer (FR-4).
-        Tracked as [PENDING] in requirements.txt. Currently only the WhatsApp
-        CTA exists. Decision: build it, or remove it from requirements as
-        unnecessary for a WhatsApp-only flow.
+[x] P1  RESOLVED 2026-11-30. "Copy Order List" secondary button built in the
+        cart drawer (FR-4), including the manual textarea fallback for
+        browsers where the clipboard API is unavailable.
 
 [x] P2  RESOLVED 2026-11-30. WhatsApp fallback built with option (c): the
         number saved in /manage wins, 918210359490 is the hardcoded backstop,
         and formatIndianPhone returns null for unusable input. Phase 2.3 is
         done.
 
-[ ] P3  Cloudflare Worker secrets for CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY
-        and CLOUDINARY_API_SECRET.
-        Part of Phase 3.2 in principle, but easy to forget: .env.local is not
-        deployed, so photo uploads will fail in production with the same
-        generic message we just fixed locally. Set them with
-        `wrangler secret put <NAME>` before the first deploy.
+[x] P3  RESOLVED 2026-11-30. CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and
+        CLOUDINARY_API_SECRET were uploaded as Worker secrets before the first
+        deploy. Values were never printed.
 
 
 DECISIONS MADE
@@ -227,47 +233,30 @@ Q2  RESOLVED 2026-11-29. The live project matches supabase/schema.sql. Still
 
 NEXT ACTION
 --------------------------------------------------------------------------------
-Hosting decided 2026-11-30: Cloudflare Workers Free. Initial production
-deployment completed on 2026-11-30, but Cloudflare has not yet created this
-account's workers.dev subdomain, so the public endpoint cannot be smoke-tested.
-Open Workers & Pages in the Cloudflare dashboard once, then continue with the
-smoke tests below.
+1. OWNER: add real products in /manage. The live products table is empty, so
+   the storefront correctly shows the "Opening soon" state and every product
+   URL returns 404. Add a real photo, price, unit label and description for
+   each item. Do not restore the old "GODFIDENCE" logo as a product image.
+2. OWNER: place one test order end to end (add to cart, open the drawer,
+   WhatsApp link, copy order list) once products exist.
+3. OPTIONAL: attach a custom domain. Set SITE_URL in .env.local before the
+   build AND in wrangler.jsonc vars, then redeploy, so canonical URLs,
+   sitemap.xml and the OG image point at the new host.
+4. OPTIONAL: restyle /login and /manage to the storefront's cream/ink/
+   vermilion language. They are functional and noindex; this is cosmetic.
+5. Before any future deploy, run `npx.cmd tsc --noEmit` and `npm run build`,
+   and confirm `/` is still ○ (Static) and `/products/[slug]` is ● (SSG).
 
-UI PASS (current work)
-  Reference: https://easier-resource-098515.framer.app/ (Framer "Ecommerce
-  Goods"). Structure and editorial type, warm Mithila palette, not its green.
-
-  Done 2026-11-30:
-    - /products/[slug] now has the FR-2 quantity selector and add-to-cart
-      via src/components/ProductActions.tsx.
-    - Hero on /: public/images/hero.webp (1200x960, 288KB) in a max-w-4xl
-      frame, with Hindi CTAs "संग्रह देखें" (#catalog) and
-      "WhatsApp पर ऑर्डर करें" (wa.me). Owner chose to use the artwork
-      as-is; its baked brand and tagline are not repeated in HTML.
-    - Fonts: Rozha One (devanagari+latin) for Hindi, Viga (latin) for
-      English. Both are 400-only; font-synthesis-weight:none on body, so
-      no font-bold/font-semibold may be used with them.
-    - Navbar wordmark and footer use Viga. Catalog intro and the
-      "Showing X of Y" line now pluralise correctly.
-  Next:
-    - Owner review of the hero.
-    - Restyle the catalog: cards, filters, search, grid.
-    - Restyle the product page: breadcrumb, sticky info, related products.
-    - Restyle the cart drawer.
-    - Add the reference's trust strip / story / category tiles / footer.
-  Open: hero poster width vs a split layout; logo placement (the 2.6MB SVG
-  must be rasterised before it is served); real shipping/returns copy.
-
-DEPLOY AFTER UI (Phase 3.2), Cloudflare Workers Free
-  1. Add open-next.config.ts + wrangler.jsonc (R2 incremental cache).
-  2. Run `npx.cmd opennextjs-cloudflare build` early to test Windows support;
-     fall back to WSL or CI if it fails.
-  3. Enable R2 and create the bucket.
-  4. `wrangler login`; set CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET as
-     Worker secrets; put NEXT_PUBLIC_* values in wrangler vars.
-  5. Deploy, then smoke-test /, /products/[slug], /login, the /manage
-     redirect, /api/cart, and /api/revalidate (expect 401 signed out).
-  Research behind the choice is in the 2026-11-30 LOG entry.
+KNOWN LIVE BEHAVIOUR
+  - ISR works through the Durable Object queue. A stale page returns
+    x-nextjs-cache: STALE once, revalidates in the background, then returns
+    HIT. Without the NEXT_CACHE_DO_QUEUE binding every revalidation failed
+    with "Dummy queue is not implemented" (fixed 2026-12-02).
+  - KV free tier: 1,000 writes/day. / revalidates every 300s, products every
+    300s, sitemap every 3600s. Admin writes still refresh immediately through
+    /api/revalidate.
+  - /manage streams Next's redirect to /login as HTML (meta refresh) rather
+    than a raw 307 under OpenNext. That is the expected browser outcome.
 
 
 LOG
@@ -563,3 +552,49 @@ LOG
             returns 200) despite the owner not seeing it in the dashboard
             Domains section. The dashboard display is non-authoritative here;
             use the tested URL above.
+
+2026-12-02  Post-deploy verification and Phase D polish. Confirmed the live
+            Worker at https://shubh-maithil.shubh-maithil-shop.workers.dev:
+            / 200, /login 200, /api/cart 200, /api/revalidate 401 signed out
+            and 403 cross-origin, /sitemap.xml 200, /robots.txt 200,
+            /og-image.jpg 200. The Supabase REST API returns an empty products
+            table (count 0), so /products/[slug] 404 is a data state, not a
+            deployment fault; the storefront now shows an intentional
+            "Opening soon" panel with a WhatsApp CTA instead of "No products
+            found / Clear filters".
+            Added src/lib/site.ts (SITE_URL, workers.dev fallback),
+            metadataBase + canonical URLs, twitter summary_large_image,
+            src/app/sitemap.ts (home + products, revalidate 3600),
+            sitemap reference in robots.txt, and a 1200x630 OG image
+            (public/og-image.jpg) generated from assets/og-card.html with the
+            real Rozha One / Viga woff2 files kept in assets/fonts/. The OG
+            image is 123 KB.
+            Found and fixed a production ISR bug: every stale page failed with
+            "FatalError: Dummy queue is not implemented", so / returned
+            x-nextjs-cache: STALE forever. OpenNext needs a queue for
+            time-based revalidation. Added queue: doQueue to
+            open-next.config.ts plus the NEXT_CACHE_DO_QUEUE Durable Object
+            binding and v1 migration (new_sqlite_classes: DOQueueHandler) to
+            wrangler.jsonc. After redeploy (version 46128f5f-a512-47d2-81c9-
+            d70ecbbe0955) the first request returned STALE, revalidated through
+            the DO, and subsequent requests returned HIT.
+            Lowered / revalidate from 60s to 300s: 60s would burn 1,440 KV
+            writes/day, above the free tier's 1,000/day, before product pages
+            and fetch cache are counted. 300s keeps the home page near 288
+            writes/day; /api/revalidate still refreshes immediately after an
+            admin write.
+            Verification: npx.cmd tsc --noEmit clean; npm run build clean with
+            / ○, /products/[slug] ●, /sitemap.xml ○ (1h), /manage and APIs ƒ.
+            CDP audit at 1440, 390 and 320 reported zero horizontal overflow,
+            one H1, no console errors; /sitemap.xml, /robots.txt and
+            /og-image.jpg all 200. The OG image was visually checked.
+            PENDING (owner): add real products with real photos in /manage.
+            The catalog is empty, so there is nothing to buy or link to yet.
+2026-12-02  Final Phase D deploy: version 9fa3d8d1-3dec-490b-9304-5308c274c962
+            with / revalidate = 300s. Live / returns x-nextjs-cache: HIT,
+            /sitemap.xml and /robots.txt are HIT, /og-image.jpg is 123 KB,
+            /api/revalidate still answers 401 signed out and 403 cross-origin,
+            and /manage still streams the /login redirect. Wrangler prints a
+            "DOQueueHandler not exported" warning during deploy, but the class
+            is re-exported from .open-next/worker.js and the queue demonstrably
+            revalidated the stale page, so the warning is a false positive.

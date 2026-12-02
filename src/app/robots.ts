@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Keep the owner surfaces out of search results. The pages themselves also
@@ -14,5 +15,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/manage", "/login"],
       },
     ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

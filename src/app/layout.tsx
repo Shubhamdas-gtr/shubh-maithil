@@ -5,6 +5,7 @@ import { MessageCircle } from "lucide-react";
 import { CartDrawer } from "@/components/CartDrawer";
 import { Navbar } from "@/components/Navbar";
 import { getStoreSettings } from "@/lib/supabase/queries";
+import { SITE_URL } from "@/lib/site";
 import { resolveWhatsAppNumber } from "@/lib/whatsapp";
 import "./globals.css";
 
@@ -26,6 +27,7 @@ const viga = Viga({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Shubh Maithil | Authentic Mithila Products",
   description:
     "Browse authentic Mithila products and place your order on WhatsApp.",
@@ -37,6 +39,22 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     siteName: "Shubh Maithil",
+    url: "/",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "शुभ मैथिल भंडार घर — authentic Mithila products, ordered on WhatsApp.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Shubh Maithil | Authentic Mithila Products",
+    description:
+      "Browse authentic Mithila products and place your order on WhatsApp.",
+    images: ["/og-image.jpg"],
   },
 };
 

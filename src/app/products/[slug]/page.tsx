@@ -51,10 +51,14 @@ export async function generateMetadata({
   return {
     title: `${product.name} | Shubh Maithil`,
     description,
+    alternates: { canonical: `/products/${product.slug}` },
     openGraph: {
       title: product.name,
       description,
       type: "website",
+      locale: "en_IN",
+      siteName: "Shubh Maithil",
+      url: `/products/${product.slug}`,
       images: product.image_url ? [{ url: product.image_url }] : undefined,
     },
   };

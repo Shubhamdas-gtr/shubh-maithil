@@ -34,6 +34,9 @@ export async function POST(request: Request) {
   // route. Keep the explicit product-route call as well so FR-8's contract is
   // visible here even if the caching strategy changes later.
   revalidatePath("/products/[slug]", "page");
+  // A new or removed product changes the sitemap immediately instead of
+  // waiting for its hourly revalidation window.
+  revalidatePath("/sitemap.xml");
 
   return NextResponse.json({ ok: true });
 }

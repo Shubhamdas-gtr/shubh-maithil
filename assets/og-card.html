@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shubh Maithil — Open Graph card</title>
+    <style>
+      @font-face {
+        font-family: "Rozha One";
+        src: url("fonts/rozha-one-devanagari.woff2") format("woff2");
+        font-weight: 400;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "Rozha One";
+        src: url("fonts/rozha-one-latin.woff2") format("woff2");
+        font-weight: 400;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "Viga";
+        src: url("fonts/viga-latin.woff2") format("woff2");
+        font-weight: 400;
+        font-style: normal;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #fffaf2;
+      }
+
+      body {
+        font-family: "Viga", sans-serif;
+        color: #19221f;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .card {
+        display: grid;
+        grid-template-columns: 720px 480px;
+        width: 1200px;
+        height: 630px;
+        background: #b63725;
+      }
+
+      .left {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 58px 64px 52px;
+        color: #fff7e8;
+      }
+
+      .left::after {
+        content: "";
+        position: absolute;
+        inset: 18px;
+        border: 1px solid rgba(255, 247, 232, 0.28);
+        pointer-events: none;
+      }
+
+      .eyebrow {
+        font-size: 14px;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        opacity: 0.9;
+      }
+
+      .brand {
+        margin-top: 26px;
+        font-family: "Rozha One", serif;
+        font-size: 84px;
+        line-height: 1.02;
+        letter-spacing: -0.03em;
+      }
+
+      .tagline {
+        margin-top: 18px;
+        font-family: "Rozha One", serif;
+        font-size: 34px;
+        line-height: 1.15;
+        color: rgba(255, 247, 232, 0.88);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 28px;
+        padding: 14px 20px;
+        background: #19221f;
+        color: #fff7e8;
+        font-size: 15px;
+        letter-spacing: 0.02em;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #fff7e8;
+      }
+
+      .categories {
+        font-size: 15px;
+        line-height: 1.6;
+        letter-spacing: 0.02em;
+        color: rgba(255, 247, 232, 0.78);
+      }
+
+      .right {
+        position: relative;
+        overflow: hidden;
+        background: #e9d7bd;
+      }
+
+      .right img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 18%;
+        filter: saturate(0.92) contrast(1.03);
+      }
+
+      .right::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          to top,
+          rgba(25, 34, 31, 0.62),
+          rgba(25, 34, 31, 0) 58%
+        );
+      }
+
+      .caption {
+        position: absolute;
+        left: 28px;
+        bottom: 26px;
+        z-index: 1;
+        font-size: 12px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #fff7e8;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="left">
+        <div>
+          <p class="eyebrow">Shubh Maithil · Mithila, India</p>
+          <p class="brand">शुभ मैथिल<br />भंडार घर</p>
+          <p class="tagline">जे चाही, जतय चाही</p>
+          <span class="pill"><span class="dot"></span>Order on WhatsApp</span>
+        </div>
+        <p class="categories">
+          Makhana · Madhubani art<br />
+          Mithila Paag · festive essentials
+        </p>
+      </div>
+      <div class="right">
+        <img src="../public/images/hero-portrait.webp" alt="" />
+        <p class="caption">Rooted here · sent everywhere</p>
+      </div>
+    </div>
+  </body>
+</html>
